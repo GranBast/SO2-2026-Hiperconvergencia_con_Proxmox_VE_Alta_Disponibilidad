@@ -16,35 +16,39 @@ if printf '%s' "$backup_state" | grep -q '"handoff":true'; then
   exit 0
 fi
 if ! printf '%s' "$backup_state" | grep -q '"activo":true'; then exit 0; fi
-curl -fsS --max-time 5 -X POST -H "Authorization: Bearer $SYNC_TOKEN" "$BACKUP/api/ha/drain" >/dev/null || exit 1
+AUTH="Authorization: Bearer $SYNC_TOKEN"
+curl -fsS --max-time 5 -X POST -H "$AUTH" "$BACKUP/api/ha/drain" >/dev/null || exit 1
+if ! curl -fsS --max-time 5 -X POST -H "$AUTH" "$LOCAL/api/ha/drain" >/dev/null; then
+  curl -fsS --max-time 5 -X POST -H "$AUTH" "$BACKUP/api/ha/release" >/dev/null || true
+  log 'Failback aplazado: no se pudo drenar el principal.'
+  exit 1
+fi
 tmp=$(mktemp /tmp/muro-reconcile.XXXXXX.tar.gz)
 headers=$(mktemp /tmp/muro-reconcile-headers.XXXXXX)
 cleanup(){ rm -f "$tmp" "$headers"; }
 trap cleanup EXIT
-if ! curl -fsS --max-time 30 -D "$headers" -H "Authorization: Bearer $SYNC_TOKEN" "$BACKUP/api/sync/export" -o "$tmp"; then
-  curl -fsS --max-time 5 -X POST -H "Authorization: Bearer $SYNC_TOKEN" "$BACKUP/api/ha/release" >/dev/null || true
-  log 'Reconciliación aplazada: no se pudo exportar el respaldo.'
+abort_failback(){
+  local reason="$1"
+  curl -fsS --max-time 5 -X POST -H "$AUTH" "$BACKUP/api/ha/release" >/dev/null || true
+  systemctl stop cloudflared.service || true
+  log "Failback aplazado: $reason; respaldo reanudado y principal en espera."
   exit 1
+}
+if ! curl -fsS --max-time 30 -D "$headers" -H "$AUTH" "$BACKUP/api/sync/export" -o "$tmp"; then
+  abort_failback 'no se pudo exportar el respaldo'
 fi
 hash=$(awk 'tolower($1)=="x-muro-snapshot-sha256:" {gsub("\r", "", $2); print $2}' "$headers" | tail -n 1)
-if [[ ! "$hash" =~ ^[a-f0-9]{64}$ ]]; then
-  curl -fsS --max-time 5 -X POST -H "Authorization: Bearer $SYNC_TOKEN" "$BACKUP/api/ha/release" >/dev/null || true
-  log 'Reconciliación aplazada: hash de snapshot inválido.'
-  exit 1
-fi
-result=$(curl -fsS --max-time 35 -X POST -H "Authorization: Bearer $SYNC_TOKEN" -H 'Content-Type: application/gzip' --data-binary "@$tmp" "$LOCAL/api/sync/import" 2>/dev/null || true)
+if [[ ! "$hash" =~ ^[a-f0-9]{64}$ ]]; then abort_failback 'hash de snapshot inválido'; fi
+result=$(curl -fsS --max-time 35 -X POST -H "$AUTH" -H 'Content-Type: application/gzip' --data-binary "@$tmp" "$LOCAL/api/sync/import" 2>/dev/null || true)
 if ! printf '%s' "$result" | grep -q '"nodo":"proxmoxgod"' || ! printf '%s' "$result" | grep -Fq "\"snapshotHash\":\"$hash\""; then
-  curl -fsS --max-time 5 -X POST -H "Authorization: Bearer $SYNC_TOKEN" "$BACKUP/api/ha/release" >/dev/null || true
-  log 'Reconciliación aplazada: principal no confirmó el hash exacto; respaldo reanudado.'
-  exit 1
+  abort_failback 'principal no confirmó el hash exacto'
 fi
-activation=$(curl -fsS --max-time 5 -X POST -H "Authorization: Bearer $SYNC_TOKEN" "$LOCAL/api/ha/activate" 2>/dev/null || true)
-if ! printf '%s' "$activation" | grep -q '"activo":true'; then
-  curl -fsS --max-time 5 -X POST -H "Authorization: Bearer $SYNC_TOKEN" "$BACKUP/api/ha/release" >/dev/null || true
-  log 'Reconciliación aplazada: no se confirmó activación del principal.'
-  exit 1
+if ! systemctl start cloudflared.service || ! systemctl is-active --quiet cloudflared.service; then
+  abort_failback 'no se pudo iniciar el túnel principal'
 fi
-handoff=$(curl -fsS --max-time 10 -X POST -H "Authorization: Bearer $SYNC_TOKEN" "$BACKUP/api/ha/deactivate" 2>/dev/null || true)
+activation=$(curl -fsS --max-time 5 -X POST -H "$AUTH" "$LOCAL/api/ha/activate" 2>/dev/null || true)
+if ! printf '%s' "$activation" | grep -q '"activo":true'; then abort_failback 'no se confirmó activación del principal'; fi
+handoff=$(curl -fsS --max-time 10 -X POST -H "$AUTH" "$BACKUP/api/ha/deactivate" 2>/dev/null || true)
 if printf '%s' "$handoff" | grep -q '"activo":false'; then
   log "Failback completado: snapshot $hash confirmado; principal activo y túnel de respaldo detenido."
 else
