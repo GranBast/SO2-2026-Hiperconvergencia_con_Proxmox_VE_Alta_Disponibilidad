@@ -1,0 +1,29 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*_credentials.json
+credentials.json
+secrets/
+
+# Node.js local dependencies and logs
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Runtime data and uploaded content (do not commit user data)
+app-muro/datos/
+app-muro/uploads/
+app-muro/logs/
+app-muro/configs/config.yml
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

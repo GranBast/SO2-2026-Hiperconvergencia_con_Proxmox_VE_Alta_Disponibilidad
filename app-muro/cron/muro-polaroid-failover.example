@@ -1,0 +1,2 @@
+# /etc/cron.d example for proxmox-1
+* * * * * root /usr/local/bin/failover_muro.sh

@@ -1,0 +1,9 @@
+# cloudflared locally-managed tunnel example
+# Replace the placeholder on the servers; never commit the credential JSON.
+tunnel: <TUNNEL_UUID>
+credentials-file: /etc/cloudflared/<TUNNEL_UUID>.json
+
+ingress:
+  - hostname: muro.2026306.xyz
+    service: http://127.0.0.1:3000
+  - service: http_status:404
