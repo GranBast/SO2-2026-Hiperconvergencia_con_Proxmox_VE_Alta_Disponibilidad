@@ -217,9 +217,9 @@ input[type="text"]:focus-visible, textarea:focus-visible { outline: none; border
   <header>
     <div>
       <h1><span>Muro</span> <span>Polaroid</span></h1>
-      <p class="sub">Sube una foto con su nombre y una nota. Todo se guarda en el servidor y se replica al nodo de respaldo.</p>
+      <p class="sub">Sube una foto con su nombre y una nota. Todo se guarda en el servidor y se replica al servidor de respaldo.</p>
     </div>
-    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><div class="count" id="count" aria-live="polite">0 fotos</div><div class="nodo" id="nodo" title="Nodo que está respondiendo">nodo: …</div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><div class="count" id="count" aria-live="polite">0 fotos</div><div class="nodo" id="nodo" title="Servidor que está respondiendo">Conectando…</div></div>
   </header>
 
   <div class="layout">
@@ -392,9 +392,14 @@ input[type="text"]:focus-visible, textarea:focus-visible { outline: none; border
   });
 
   /* ---------- Conexión con el servidor ---------- */
+  function nombreVisibleNodo(name) {
+    if (name === "proxmoxgod") return "Servidor Principal";
+    if (name === "proxmox") return "Servidor de Respaldo";
+    return "Servidor";
+  }
   function setNodo(name, ok) {
     var el = $("nodo");
-    el.textContent = ok ? "nodo: " + name : "sin conexión";
+    el.textContent = ok ? nombreVisibleNodo(name) : "sin conexión";
     el.classList.toggle("off", !ok);
   }
   async function refresh() {
@@ -403,7 +408,7 @@ input[type="text"]:focus-visible, textarea:focus-visible { outline: none; border
       if (!r.ok) throw new Error("http");
       var d = await r.json();
       if (!online) { online = true; validate(); }
-      if (lastNode && lastNode !== d.nodo) toast("Ahora responde el nodo " + d.nodo);
+      if (lastNode && lastNode !== d.nodo) toast("Ahora responde: " + nombreVisibleNodo(d.nodo));
       lastNode = d.nodo; setNodo(d.nodo, true);
       var next = (d.fotos || []).filter(function (x) { return x.file; });
       var changed = next.length !== items.length || next.some(function (x, i) { return !items[i] || items[i].id !== x.id; });
