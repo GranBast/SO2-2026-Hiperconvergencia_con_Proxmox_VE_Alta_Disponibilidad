@@ -1,2 +1,2 @@
-# /etc/cron.d example for proxmox-1
-* * * * * root /usr/local/bin/failover_muro.sh
+# Referencia a cron para el nodo de respaldo
+# Usa la línea de proxmox.crontab.example en el crontab de root.

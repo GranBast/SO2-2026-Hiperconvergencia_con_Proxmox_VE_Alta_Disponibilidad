@@ -1,0 +1,14 @@
+[Unit]
+Description=Cloudflare Tunnel for Muro Polaroid backup
+After=network-online.target muro.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/cloudflared --no-autoupdate --config /etc/cloudflared/config.yml tunnel run muro-polaroid
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

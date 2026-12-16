@@ -1,26 +1,20 @@
-# SO2-2026 | Proxmox VE HA y Muro Polaroid
+# SO2-2026 — Proxmox VE y Muro Polaroid
 
-Repositorio del equipo para el proyecto académico de hiperconvergencia con Proxmox VE y la documentación del despliegue de Muro Polaroid.
+Repositorio del proyecto académico de infraestructura y de la aplicación Muro Polaroid.
 
-## Contenido
+## Componentes
 
-| Directorio | Descripción |
+| Ruta | Contenido |
 | --- | --- |
-| [`proxmox-ha/`](proxmox-ha/README.md) | Propuesta y documentación del laboratorio Proxmox VE con alta disponibilidad. |
-| [`app-muro/`](app-muro/README.md) | Documentación del despliegue de Muro Polaroid, failover, ejemplos de configuración y evidencias. |
+| [`proxmox-ha/`](proxmox-ha/README.md) | Diseño y documentación del laboratorio Proxmox VE. |
+| [`app-muro/`](app-muro/README.md) | Código, configuración de referencia, manuales y evidencias de Muro Polaroid. |
 
-## Alcance y estado
+## Estado del despliegue
 
-La documentación de Proxmox describe el diseño y los objetivos del MVP; las pruebas y los tiempos de recuperación deben registrarse al ejecutarlos.
+La aplicación Muro Polaroid está desplegada en dos nodos Proxmox VE con replicación de datos y failover/failback a nivel de aplicación. Esto no equivale a un clúster Proxmox HA: la capa de VM y su quórum todavía requieren una topología de clúster validada.
 
-`app-muro/` documenta el despliegue reportado y contiene archivos de ejemplo y evidencias. El código fuente completo de la aplicación no está incluido. Los valores operativos que aún no se han verificado se señalan como pendientes en su documentación.
+La documentación separa el estado comprobado del trabajo pendiente. No se publica el archivo de entorno ni las credenciales del túnel. El failover completo ante una caída física requiere una prueba controlada y una medición del RTO/RPO antes de declarar una versión final.
 
-## Estructura
+## Publicación
 
-```text
-.
-├── proxmox-ha/
-│   ├── docs/       # Documentos del proyecto
-│   └── equipo/     # Fichas del equipo
-└── app-muro/       # Documentación y ejemplos de Muro Polaroid
-```
+Consulta [`app-muro/docs/manual-tecnico.md`](app-muro/docs/manual-tecnico.md) para instalación, operación y recuperación, y [`app-muro/docs/manual-de-usuario.md`](app-muro/docs/manual-de-usuario.md) para el uso de la aplicación.

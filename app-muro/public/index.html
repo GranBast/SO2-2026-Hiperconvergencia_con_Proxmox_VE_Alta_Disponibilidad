@@ -1,0 +1,427 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Muro Polaroid</title>
+<meta name="description" content="Galería de fotos estilo polaroid donde se sube una imagen con un nombre y una nota, y todo queda guardado en una base de datos. Las tarjetas aparecen inclinadas sobre un fondo suave con animaciones, y al tocar una se abre en grande. También se conoce como muro de fotos o álbum compartido. Sirve como página de prueba de subida de archivos y guardado de datos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Caveat:wght@500;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Concepto: una pared de corcho frío con polaroids pegadas con cinta; panel de subida a la izquierda, muro a la derecha. */
+:root {
+  --bg: #e8eef0;
+  --surface: #f7fafb;
+  --fg: #0f1f24;
+  --muted: #566a71;
+  --line: #c6d4d8;
+  --accent: #0a9d8f;
+  --accent-fg: #ffffff;
+  --accent-soft: #bfe9e4;
+  --paper: #ffffff;
+  --paper-fg: #16262c;
+  --tape: rgba(242, 211, 107, .78);
+  --danger: #c93434;
+  --shadow: 0 1px 2px rgba(15, 31, 36, .10), 0 10px 24px -8px rgba(15, 31, 36, .22);
+  --shadow-up: 0 2px 4px rgba(15, 31, 36, .12), 0 26px 40px -12px rgba(15, 31, 36, .34);
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a1215;
+    --surface: #111c20;
+    --fg: #e5f0f2;
+    --muted: #87a0a7;
+    --line: #223439;
+    --accent: #2ed3c0;
+    --accent-fg: #04201c;
+    --accent-soft: #12403c;
+    --paper: #eef3f4;
+    --paper-fg: #14242a;
+    --tape: rgba(242, 211, 107, .62);
+    --danger: #ff7a7a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 26px -8px rgba(0, 0, 0, .65);
+    --shadow-up: 0 2px 4px rgba(0, 0, 0, .45), 0 28px 44px -12px rgba(0, 0, 0, .8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0a1215;
+  --surface: #111c20;
+  --fg: #e5f0f2;
+  --muted: #87a0a7;
+  --line: #223439;
+  --accent: #2ed3c0;
+  --accent-fg: #04201c;
+  --accent-soft: #12403c;
+  --paper: #eef3f4;
+  --paper-fg: #14242a;
+  --tape: rgba(242, 211, 107, .62);
+  --danger: #ff7a7a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 26px -8px rgba(0, 0, 0, .65);
+  --shadow-up: 0 2px 4px rgba(0, 0, 0, .45), 0 28px 44px -12px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 32px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  min-height: 100%;
+}
+.bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.bg i {
+  position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55;
+  background: radial-gradient(circle, var(--accent-soft), transparent 68%);
+  animation: drift 22s ease-in-out infinite alternate;
+}
+.bg i:nth-child(1) { width: 46vmax; height: 46vmax; left: -12vmax; top: -10vmax; }
+.bg i:nth-child(2) { width: 38vmax; height: 38vmax; right: -10vmax; bottom: -8vmax; animation-duration: 28s; animation-delay: -9s; }
+@keyframes drift { to { transform: translate(7vmax, 5vmax) scale(1.12); } }
+
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+h1 {
+  font-family: var(--font-display); font-weight: 800; font-size: clamp(2.1rem, 6vw, 3.4rem);
+  letter-spacing: -.035em; line-height: 1; margin: 0; text-wrap: balance;
+}
+h1 span { display: inline-block; animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; }
+h1 span:nth-child(2) { animation-delay: .09s; color: var(--accent); }
+.sub { margin: 10px 0 0; color: var(--muted); max-width: 46ch; }
+.count {
+  font-family: var(--font-hand); font-size: 1.6rem; font-weight: 700; color: var(--accent);
+  border: 2px dashed var(--accent); border-radius: 999px; padding: 2px 18px; transform: rotate(-2deg);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+.layout { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px;
+  display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow);
+  animation: rise .7s .12s cubic-bezier(.2, .8, .2, 1) both;
+}
+@media (min-width: 861px) { .panel { position: sticky; top: 24px; } }
+.panel h2 { font-family: var(--font-display); font-size: 1.15rem; margin: 0; letter-spacing: -.01em; }
+
+.drop {
+  position: relative; display: grid; place-items: center; text-align: center; gap: 6px; cursor: pointer;
+  aspect-ratio: 4 / 3; border-radius: 12px; border: 2px dashed var(--line); color: var(--muted);
+  overflow: hidden; transition: border-color .2s, background-color .2s, transform .2s;
+}
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); transform: scale(1.015); }
+.drop:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.drop svg { width: 38px; height: 38px; margin: 0 auto; stroke: var(--accent); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.drop strong { color: var(--fg); font-weight: 700; }
+.drop small { display: block; font-size: .8rem; }
+.drop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.drop.has img { animation: pop .4s cubic-bezier(.2, .9, .3, 1.2) both; }
+.sr { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+
+label.f { display: flex; flex-direction: column; gap: 6px; font-size: .82rem; font-weight: 500; color: var(--muted); }
+input[type="text"], textarea {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; width: 100%; transition: border-color .15s, box-shadow .15s;
+}
+textarea { resize: vertical; min-height: 76px; }
+input[type="text"]:focus-visible, textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.btn {
+  position: relative; overflow: hidden; font: inherit; font-weight: 700; cursor: pointer; border: 0; border-radius: 12px;
+  padding: 12px 18px; background: var(--accent); color: var(--accent-fg);
+  transition: transform .15s, box-shadow .2s, opacity .2s;
+}
+.btn::after {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .45) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+.btn:hover:not(:disabled)::after { transform: translateX(120%); transition: transform .7s; }
+.btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 20px -8px var(--accent); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn:focus-visible, .x:focus-visible, .card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+.note { font-size: .8rem; color: var(--muted); margin: 0; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 30px 22px; padding-top: 10px; }
+.card {
+  position: relative; background: var(--paper); color: var(--paper-fg); padding: 12px 12px 14px; border-radius: 3px;
+  box-shadow: var(--shadow); transform: rotate(var(--r, 0deg)); transition: transform .35s cubic-bezier(.2, .9, .3, 1.3), box-shadow .35s;
+  cursor: pointer; border: 0; text-align: left; font: inherit; display: block; width: 100%;
+}
+.card::before {
+  content: ""; position: absolute; top: -11px; left: 50%; width: 76px; height: 22px; margin-left: -38px;
+  background: var(--tape); transform: rotate(calc(var(--r, 0deg) * -1.6)); box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+}
+.card.enter { animation: drop .7s cubic-bezier(.2, .9, .3, 1.15) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.card:hover, .card:focus-visible { transform: rotate(0deg) translateY(-10px) scale(1.04); box-shadow: var(--shadow-up); z-index: 2; }
+.photo { aspect-ratio: 1 / 1; background: #cfd9dc; overflow: hidden; }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s; }
+.card:hover .photo img { transform: scale(1.07); }
+.cap { padding: 12px 4px 0; }
+.cap b { display: block; font-family: var(--font-hand); font-size: 1.6rem; line-height: 1.05; font-weight: 700; overflow-wrap: anywhere; }
+.cap p { margin: 4px 0 0; font-size: .85rem; opacity: .75; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.cap time { display: block; margin-top: 6px; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; opacity: .55; font-variant-numeric: tabular-nums; }
+@keyframes drop { from { opacity: 0; transform: translateY(-40px) rotate(calc(var(--r, 0deg) + 8deg)) scale(.9); } to { opacity: 1; transform: rotate(var(--r, 0deg)); } }
+@keyframes pop { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+
+.empty {
+  grid-column: 1 / -1; text-align: center; padding: 56px 20px; border: 2px dashed var(--line); border-radius: 18px; color: var(--muted);
+}
+.empty b { display: block; font-family: var(--font-hand); font-size: 2rem; color: var(--fg); }
+
+.lb { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(5, 12, 14, .72); backdrop-filter: blur(6px); animation: fade .25s both; }
+.lb[hidden] { display: none; }
+.lb .sheet {
+  position: relative; background: var(--paper); color: var(--paper-fg); border-radius: 4px; padding: 16px 16px 18px;
+  max-width: min(620px, 100%); max-height: 100%; overflow: auto; box-shadow: var(--shadow-up); animation: pop .35s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+.lb img { display: block; width: 100%; max-height: 62vh; object-fit: contain; background: #cfd9dc; }
+.lb .meta { padding: 12px 4px 0; display: flex; flex-direction: column; gap: 6px; }
+.lb .meta b { font-family: var(--font-hand); font-size: 2.1rem; line-height: 1; overflow-wrap: anywhere; }
+.lb .meta p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.lb .meta time { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; opacity: .55; }
+.lb .row { display: flex; gap: 10px; margin-top: 8px; }
+.x {
+  position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgba(0, 0, 0, .55); color: #fff; font-size: 20px; line-height: 1; transition: transform .2s;
+}
+.x:hover { transform: rotate(90deg) scale(1.1); }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px);
+  background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-weight: 500; font-size: .9rem;
+  opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 60; max-width: calc(100% - 32px); text-align: center;
+}
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+}
+.nodo { font: 700 .8rem/1 ui-monospace, Consolas, monospace; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); letter-spacing: .02em; transition: background-color .3s; }
+.nodo.off { background: var(--danger); color: #fff; }
+</style>
+
+<div class="bg" aria-hidden="true"><i></i><i></i></div>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span>Muro</span> <span>Polaroid</span></h1>
+      <p class="sub">Sube una foto con su nombre y una nota. Todo se guarda en el servidor y se replica al nodo de respaldo.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><div class="count" id="count" aria-live="polite">0 fotos</div><div class="nodo" id="nodo" title="Nodo que está respondiendo">nodo: …</div></div>
+  </header>
+
+  <div class="layout">
+    <form class="panel" id="form" autocomplete="off">
+      <h2>Pegar una foto nueva</h2>
+      <label class="drop" id="drop" for="file">
+        <input class="sr" type="file" id="file" accept="image/*">
+        <span id="dropHint">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5M12 15V4m0 0L8 8m4-4 4 4"/></svg>
+          <strong>Elige o arrastra una imagen</strong>
+          <small>JPG, PNG o WebP</small>
+        </span>
+      </label>
+      <label class="f" for="name">Nombre
+        <input type="text" id="name" maxlength="40" placeholder="Ej.: Atardecer en el Tunari" required>
+      </label>
+      <label class="f" for="msg">Nota (opcional)
+        <textarea id="msg" maxlength="240" placeholder="Algo corto sobre la foto"></textarea>
+      </label>
+      <button class="btn" id="send" type="submit" disabled>Subir al muro</button>
+      <p class="note" id="formNote" hidden></p>
+    </form>
+
+    <main>
+      <div class="grid" id="grid" aria-live="polite">
+        <div class="empty"><b>Conectando con el servidor…</b>Un momento.</div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Foto ampliada">
+  <div class="sheet">
+    <button class="x" id="lbClose" type="button" aria-label="Cerrar">×</button>
+    <img id="lbImg" alt="">
+    <div class="meta">
+      <b id="lbName"></b>
+      <p id="lbMsg"></p>
+      <time id="lbDate"></time>
+      <div class="row"><button class="btn danger" id="lbDel" type="button" hidden>Quitar del muro</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var canWrite = true, online = false, lastNode = null;
+  var items = [], seen = {}, current = null, file = null, previewUrl = null, busy = false, loaded = false;
+
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.classList.add("on");
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 3200);
+  }
+  function fmtDate(ms) {
+    try { return new Date(ms).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }); } catch (e) { return ""; }
+  }
+  function tilt(id) {
+    var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+    return ((h % 70) / 10 - 3.5).toFixed(1) + "deg";
+  }
+
+  /* ---------- Muro ---------- */
+  function render() {
+    var grid = $("grid"); grid.textContent = "";
+    $("count").textContent = items.length + (items.length === 1 ? " foto" : " fotos");
+    if (!items.length) {
+      var e = document.createElement("div"); e.className = "empty";
+      var b = document.createElement("b"); b.textContent = "El muro está vacío";
+      e.appendChild(b); e.appendChild(document.createTextNode(loaded ? "Sube la primera foto desde el panel." : "Un momento."));
+      grid.appendChild(e); return;
+    }
+    var n = 0;
+    items.forEach(function (it) {
+      var card = document.createElement("button");
+      card.type = "button"; card.className = "card";
+      card.style.setProperty("--r", tilt(it.id));
+      if (!seen[it.id]) { card.classList.add("enter"); card.style.setProperty("--i", String(Math.min(n++, 10))); seen[it.id] = true; }
+      var ph = document.createElement("div"); ph.className = "photo";
+      var img = document.createElement("img"); img.loading = "lazy"; img.alt = it.name || "Foto";
+      img.src = "/uploads/" + encodeURIComponent(it.file); ph.appendChild(img);
+      var cap = document.createElement("div"); cap.className = "cap";
+      var nm = document.createElement("b"); nm.textContent = it.name || "Sin nombre"; cap.appendChild(nm);
+      if (it.note) { var p = document.createElement("p"); p.textContent = it.note; cap.appendChild(p); }
+      var tm = document.createElement("time"); tm.textContent = fmtDate(it.createdAt); cap.appendChild(tm);
+      card.appendChild(ph); card.appendChild(cap);
+      card.addEventListener("click", function () { openLb(it); });
+      grid.appendChild(card);
+    });
+  }
+
+  function openLb(it) {
+    current = it;
+    $("lbImg").src = "/uploads/" + encodeURIComponent(it.file); $("lbImg").alt = it.name || "Foto";
+    $("lbName").textContent = it.name || "Sin nombre";
+    $("lbMsg").textContent = it.note || "";
+    $("lbDate").textContent = fmtDate(it.createdAt);
+    $("lbDel").hidden = !canWrite; $("lbDel").textContent = "Quitar del muro";
+    $("lb").hidden = false; $("lbClose").focus();
+  }
+  function closeLb() { $("lb").hidden = true; current = null; }
+  $("lbClose").addEventListener("click", closeLb);
+  $("lb").addEventListener("click", function (e) { if (e.target === $("lb")) closeLb(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("lb").hidden) closeLb(); });
+
+  var armed = false;
+  $("lbDel").addEventListener("click", async function () {
+    if (!current) return;
+    if (!armed) { armed = true; this.textContent = "Toca otra vez para confirmar"; var me = this; setTimeout(function () { armed = false; me.textContent = "Quitar del muro"; }, 4000); return; }
+    armed = false; var it = current;
+    try {
+      var r = await fetch("/api/fotos/" + encodeURIComponent(it.id), { method: "DELETE" });
+      if (!r.ok) throw new Error("http");
+      closeLb(); toast("Foto quitada"); await refresh();
+    } catch (e) { toast("No se pudo quitar la foto."); }
+  });
+
+  /* ---------- Formulario ---------- */
+  function validate() { $("send").disabled = busy || !file || !$("name").value.trim() || !online; }
+  function setFile(f) {
+    if (!f || !/^image\//.test(f.type)) { toast("Elige un archivo de imagen."); return; }
+    file = f;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(f);
+    var d = $("drop"); var old = d.querySelector("img"); if (old) old.remove();
+    var im = document.createElement("img"); im.src = previewUrl; im.alt = "Vista previa"; d.appendChild(im);
+    d.classList.add("has"); $("dropHint").style.opacity = "0"; validate();
+  }
+  function resetForm() {
+    file = null; $("file").value = ""; $("name").value = ""; $("msg").value = "";
+    var d = $("drop"); var old = d.querySelector("img"); if (old) old.remove();
+    d.classList.remove("has"); $("dropHint").style.opacity = ""; validate();
+  }
+  $("file").addEventListener("change", function () { if (this.files[0]) setFile(this.files[0]); });
+  $("name").addEventListener("input", validate);
+  ["dragenter", "dragover"].forEach(function (ev) { $("drop").addEventListener(ev, function (e) { e.preventDefault(); $("drop").classList.add("over"); }); });
+  ["dragleave", "drop"].forEach(function (ev) { $("drop").addEventListener(ev, function (e) { e.preventDefault(); $("drop").classList.remove("over"); }); });
+  $("drop").addEventListener("drop", function (e) { if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); });
+
+  async function shrink(f) {
+    var url = URL.createObjectURL(f);
+    try {
+      var img = await new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { rej(new Error("img")); }; i.src = url; });
+      var s = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      return await new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error("blob")); }, "image/jpeg", 0.86); });
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  $("form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (busy || !file || !online) return;
+    busy = true; $("send").textContent = "Subiendo…"; validate();
+    var blob;
+    try { blob = await shrink(file); } catch (err) { toast("No se pudo leer la imagen. Prueba con JPG, PNG o WebP."); busy = false; $("send").textContent = "Subir al muro"; validate(); return; }
+    try {
+      var r = await fetch("/api/fotos", {
+        method: "POST",
+        headers: { "Content-Type": "image/jpeg", "X-Nombre": encodeURIComponent($("name").value.trim()), "X-Nota": encodeURIComponent($("msg").value.trim()) },
+        body: blob
+      });
+      if (!r.ok) throw new Error(String(r.status));
+      resetForm(); toast("¡Foto pegada en el muro!"); await refresh();
+    } catch (err) {
+      toast(String(err && err.message) === "413" ? "La imagen es demasiado grande." : "No se pudo subir. Intenta de nuevo.");
+    }
+    busy = false; $("send").textContent = "Subir al muro"; validate();
+  });
+
+  /* ---------- Conexión con el servidor ---------- */
+  function setNodo(name, ok) {
+    var el = $("nodo");
+    el.textContent = ok ? "nodo: " + name : "sin conexión";
+    el.classList.toggle("off", !ok);
+  }
+  async function refresh() {
+    try {
+      var r = await fetch("/api/fotos", { cache: "no-store" });
+      if (!r.ok) throw new Error("http");
+      var d = await r.json();
+      if (!online) { online = true; validate(); }
+      if (lastNode && lastNode !== d.nodo) toast("Ahora responde el nodo " + d.nodo);
+      lastNode = d.nodo; setNodo(d.nodo, true);
+      var next = (d.fotos || []).filter(function (x) { return x.file; });
+      var changed = next.length !== items.length || next.some(function (x, i) { return !items[i] || items[i].id !== x.id; });
+      items = next; loaded = true;
+      if (changed || !$("grid").children.length) render();
+    } catch (e) {
+      if (online) { online = false; validate(); }
+      setNodo("", false);
+    }
+  }
+  function start() {
+    render(); validate();
+    refresh();
+    setInterval(refresh, 3000);
+  }
+  start();
+})();
+</script>
+
+</body></html>
+

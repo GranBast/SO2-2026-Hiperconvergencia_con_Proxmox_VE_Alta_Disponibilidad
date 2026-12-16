@@ -1,21 +1,19 @@
-# Estructura propuesta para `app-muro/`
+# Mapa de archivos
 
 ```text
 app-muro/
-├── README.md
-├── .gitignore
-├── configs/
-│   └── config.example.yml
-├── cron/
-│   └── muro-polaroid-failover.example
-├── docs/
-│   ├── arquitectura-y-procesos.md
-│   └── guia-de-instalacion-y-uso.md
-├── evidencias/
-│   ├── README.md
-│   └── 01-primary-app-runtime.png
-└── scripts/
-    └── failover_muro.example.sh
+├── server.js
+├── package.json
+├── package-lock.json
+├── public/index.html
+├── deploy/
+│   ├── muro-polaroid.env.example
+│   ├── proxmox/       # unidades y failover del respaldo
+│   └── proxmoxgod/    # servicio principal y reconciliación
+├── scripts/           # copias de referencia para revisión
+├── cron/              # crontabs por nodo
+├── docs/              # arquitectura y manuales
+└── evidencias/        # índice de capturas verificables
 ```
 
-No se incluye `server.js` ni el resto del código fuente. La evidencia disponible documenta el listado de `/opt/muro` y las primeras 45 líneas de `server.js`. Para publicar la aplicación, incorporar y revisar el código fuente completo desde el servidor.
+`datos/`, `uploads/`, `node_modules/`, credenciales y el archivo de entorno de producción están excluidos de Git.

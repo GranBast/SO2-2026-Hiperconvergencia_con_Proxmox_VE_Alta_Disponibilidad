@@ -1,73 +1,36 @@
-# Muro Polaroid con alta disponibilidad
+# Muro Polaroid
 
-Documentación y plantillas para publicar el despliegue de Muro Polaroid en dos nodos Proxmox VE detrás de redes residenciales/CGNAT.
+Aplicación web para crear, consultar y eliminar publicaciones con imagen. Se publica en `https://muro.2026306.xyz` por medio de Cloudflare Tunnel.
 
-> **Alcance:** este directorio reúne documentación, plantillas y evidencias del despliegue. No incluye el código fuente completo ni acredita por sí mismo pruebas de los servidores. La evidencia disponible confirma el árbol y el comienzo de `server.js` en `proxmoxgod`; los datos del respaldo y cron se identifican según su nivel de verificación.
-
-## Qué hace
-
-`https://muro.2026306.xyz` publica una aplicación colaborativa de fotos Polaroid a través del Named Tunnel `muro-polaroid`. El nodo principal es `proxmoxgod`; `proxmox-1` ejecuta una comprobación cada minuto y levanta su copia local de la app y `cloudflared` si fallan tanto el ping como el HTTP al principal.
-
-## Diagrama
+## Arquitectura desplegada
 
 ```mermaid
 flowchart LR
-    U[Usuarios] -->|HTTPS| CF[Cloudflare DNS y Edge<br/>2026306.xyz]
-    CF -->|Named Tunnel<br/>muro-polaroid| C1[cloudflared en proxmoxgod<br/>Primary]
-    C1 -->|HTTP :3000| A1[Muro Polaroid<br/>/opt/muro/server.js]
-    CF -.->|mismo túnel; conector activado<br/>durante failover| C2[cloudflared en proxmox-1<br/>Backup]
-    C2 -->|HTTP :3000| A2[Muro Polaroid<br/>/opt/muro/server.js]
-    P[cron cada minuto en proxmox-1] -->|ping ICMP y HTTP por Tailscale| C1
-    A1 -.->|rsync reportado<br/>estado actual por confirmar| D1[/datos/ y uploads/]
-    D1 -.->|historial apunta a /opt/muro-backup/<br/>IP por confirmar| D2[proxmox-1]
+    U[Usuarios] -->|HTTPS| CF[Cloudflare]
+    CF --> T[Named Tunnel muro-polaroid]
+    T --> P[proxmoxgod<br/>Muro + cloudflared]
+    P -->|snapshot autenticado<br/>antes de confirmar escritura| B[proxmox<br/>Muro en espera y réplica]
+    B -->|si falla el principal| CF
+    B -->|snapshot de vuelta por Tailscale<br/>durante failback| P
 ```
 
-Cloudflare Tunnel conecta `cloudflared` a Cloudflare mediante conexiones salientes. **El tráfico público no pasa por Tailscale**; Tailscale transporta las comprobaciones privadas entre nodos. Dos conectores simultáneos del mismo túnel son réplicas y Cloudflare puede dirigir solicitudes a cualquiera; no hay conector exclusivo garantizado. [Documentación de Cloudflare sobre réplicas](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-availability/deploy-replicas/).
-
-## Infraestructura reportada
-
-| Nodo | IP Tailscale | Rol | Aplicación y túnel |
-| --- | --- | --- | --- |
-| `proxmoxgod` | `100.85.170.6` | Primary | `/opt/muro/server.js`, Node.js en `0.0.0.0:3000`; `cloudflared.service` activo |
-| `proxmox-1` | `100.104.183.77` | Backup | App reportada en `/opt/muro`; historial rsync apunta a `/opt/muro-backup/`, destino por confirmar |
-
-Ambos nodos se reportan como Proxmox VE sobre Debian 13 (Trixie), kernel `7.0.2-6-pve`. La captura de `proxmoxgod` muestra Node `v20.19.2` y en `/opt/muro`: `datos/`, `package.json`, `public/`, `README.md` y `server.js`.
-
-El `package.json` transcrito reporta `muro-polaroid` versión `1.0.0`, `private: true` y `npm start` ejecutando `node server.js`. El código configura `DATA_DIR` desde el entorno o usa por defecto `/opt/muro/datos`; dentro guarda `datos.json` y `uploads/`.
-
-| Dato público | Valor |
-| --- | --- |
-| URL | <https://muro.2026306.xyz> |
-| Dominio | `2026306.xyz`, delegado a `megan.ns.cloudflare.com` y `owen.ns.cloudflare.com` |
-| Named Tunnel | `muro-polaroid` |
-| UUID | `82084590-5a47-4ff8-8436-9603ccc37af2` |
-| Config y credenciales locales | `/etc/cloudflared/config.yml` y `/etc/cloudflared/82084590-5a47-4ff8-8436-9603ccc37af2.json` |
-
-## Failover y failback reportados
-
-1. Cron ejecuta `/usr/local/bin/failover_muro.sh` en `proxmox-1` cada minuto.
-2. El script comprueba el ping ICMP y `curl` HTTP a `100.85.170.6:3000`.
-3. Si **ambas** comprobaciones fallan, inicia `node /opt/muro/server.js` en el respaldo y luego `cloudflared tunnel --config /etc/cloudflared/config.yml run muro-polaroid`.
-4. Cuando el principal vuelve a responder a ambas, detiene `cloudflared` y Node locales.
-
-El `crontab -l` disponible muestra aparentemente `@reboot /usr/local/bin/arranque_monitoreo.sh`, sin una tarea cron rsync activa. El historial muestra intentos de copiar a `100.77.115.43:/opt/muro-backup/` y lanzar un loop de 20 segundos, pero no confirma que el proceso siga corriendo. Esto contradice la IP indicada para Backup (`100.104.183.77`) y la ruta de aplicación indicada (`/opt/muro`). El RTO ~60 s sigue siendo una estimación; RPO, destino e intervalo de rsync no están confirmados.
-
-## Limitaciones que deben permanecer visibles
-
-- Si responde el ping pero falla HTTP, o si HTTP responde pero falla ping, el criterio actual no activa failover.
-- Los chequeos no confirman que `cloudflared` o la URL pública estén sanos.
-- Sin testigo/fencing, una partición aislada de Tailscale puede hacer que ambos conectores queden activos.
-- En failback, las fotos creadas en Backup deben reconciliarse antes de detenerlo. No se proporcionó sincronización de vuelta; no prometer cero pérdida.
-- No publicar como vigente el comando rsync del historial: sus IP/ruta difieren de los datos reportados para Backup. El README transcrito de la app también muestra un ejemplo con `--delete`, opción que puede borrar datos del destino.
-- No hay evidencia adjunta de prueba completa de caída/failback ni de tiempos medidos.
+El principal replica el estado de fotos e imágenes al respaldo y solo confirma una subida o eliminación cuando recibe la confirmación del mismo hash. Un monitor en el respaldo detecta la pérdida del principal y activa su aplicación y conector. Al volver el principal, este drena las escrituras del respaldo, importa el snapshot, compara el hash, recupera el rol activo y detiene el conector secundario.
 
 ## Archivos
 
-- [Arquitectura](docs/arquitectura-y-procesos.md)
-- [Guía](docs/guia-de-instalacion-y-uso.md)
-- [Config de ejemplo](configs/config.example.yml)
-- [Script de failover](scripts/failover_muro.example.sh)
-- [Cron de ejemplo](cron/muro-polaroid-failover.example)
-- [Índice de evidencias](evidencias/README.md)
+- [`server.js`](server.js), [`package.json`](package.json) y [`package-lock.json`](package-lock.json): aplicación y dependencias.
+- [`public/`](public/): interfaz web.
+- [`deploy/`](deploy/): unidades systemd, monitores y ejemplo de entorno sin secretos.
+- [`docs/manual-de-usuario.md`](docs/manual-de-usuario.md): uso de la aplicación.
+- [`docs/manual-tecnico.md`](docs/manual-tecnico.md): despliegue, monitoreo y recuperación.
+- [`docs/arquitectura-y-procesos.md`](docs/arquitectura-y-procesos.md): diseño, datos y límites.
 
-El `.gitignore` de esta carpeta excluye credenciales, datos, uploads, llaves SSH y otros secretos. No versionar el JSON de credenciales de Cloudflare.
+## Datos
+
+La aplicación guarda el índice en `/opt/muro/datos/datos.json` y las imágenes en `/opt/muro/datos/uploads/`. Ese directorio contiene datos reales y está excluido de Git. No subas el archivo `/etc/muro-polaroid.env`, el JSON de credenciales de Cloudflare ni archivos de fotos.
+
+## Estado y límites
+
+El estado operativo validado al 16 de diciembre de 2026 es un único nodo activo, con el servicio principal `muro.service` y su `cloudflared.service`. El respaldo queda en espera, con su monitor programado por cron. Se verificó la reconciliación del snapshot y el failback; no se hizo una caída física controlada.
+
+La solución es alta disponibilidad de la aplicación. No acredita reinicio automático de máquinas virtuales por Proxmox HA. Al ser dos nodos sin testigo externo, una partición de red puede impedir distinguir una caída real de un aislamiento; para garantizar fencing y quórum hace falta un testigo independiente o una arquitectura equivalente.

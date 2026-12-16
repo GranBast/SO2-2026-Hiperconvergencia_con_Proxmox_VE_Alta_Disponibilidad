@@ -1,0 +1,2 @@
+# Entrada para el crontab de root en proxmox
+* * * * * /usr/local/bin/failover_muro.sh

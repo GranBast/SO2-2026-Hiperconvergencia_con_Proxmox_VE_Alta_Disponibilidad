@@ -1,0 +1,2 @@
+# Entradas para el crontab de root en proxmoxgod
+* * * * * /usr/local/bin/muro-reconcile.sh

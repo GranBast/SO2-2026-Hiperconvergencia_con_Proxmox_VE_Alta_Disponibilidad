@@ -1,0 +1,20 @@
+[Unit]
+Description=Muro Polaroid application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/muro
+EnvironmentFile=/etc/muro-polaroid.env
+ExecStartPre=/usr/local/bin/muro-backup-role-init.sh
+ExecStart=/usr/bin/node /opt/muro/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
