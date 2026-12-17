@@ -65,12 +65,27 @@ systemctl status muro-cloudflared.service
 journalctl -u muro-cloudflared.service -n 100 --no-pager
 cat /var/log/failover_muro.log
 ```
-`r`n
-## 7. Límites y tareas pendientes
 
-- No se ha ejecutado una prueba de caída física; agenda una ventana, registra RTO/RPO y conserva evidencia.
+## 7. Revisar almacenamiento ZFS
+
+La vista de Proxmox mostró `zfs-datos` cerca del 97% de uso en una revisión de diciembre de 2026. El porcentaje debe verificarse antes de tomar medidas; no se registró en esa captura la capacidad total ni el espacio libre exacto.
+
+En el host, consulta el estado del pool, los datasets y los storages configurados:
+
+```bash
+zpool status -x
+zpool list -o name,size,alloc,free,cap,health
+zfs list -o name,used,available,refer,mountpoint
+pvesm status
+df -h /opt/muro
+```
+
+Compara `zfs-datos` con el dataset y el almacenamiento que realmente contienen las imágenes y los datos de Muro. Define alertas antes de que el pool alcance su capacidad máxima; como punto inicial de operación, evalúa avisos al 80% y críticos al 90%, ajustados al crecimiento observado. Libera espacio o amplía el pool con una ventana y un respaldo verificado. No borres snapshots ni ejecutes `zfs destroy` sin identificar primero su contenido y política de retención.
+
+## 8. Pruebas, límites y tareas pendientes
+
+- Sigue [`pruebas-failover.md`](pruebas-failover.md) para simular una caída de la aplicación sin apagar VMs y registrar RTO/RPO observados.
 - La capa no constituye Proxmox HA de máquinas virtuales. Configura clúster, testigo/QDevice y fencing antes de prometer recuperación de VM.
 - Sin testigo, una partición puede impedir distinguir aislamiento de caída.
 - Las escrituras realizadas en el respaldo esperan la siguiente reconciliación del principal; la ventana objetivo es un minuto.
-- Revisa el uso de `zfs-datos` en el principal (observado cerca de 97% en diciembre de 2026) y libera o amplía capacidad.
 - Los root passwords y tokens compartidos durante la administración deben rotarse. Accede con claves SSH y deshabilita autenticación SSH por contraseña cuando se haya validado el acceso.

@@ -24,6 +24,7 @@ El principal replica el estado de fotos e imágenes al respaldo y solo confirma 
 - [`docs/manual-de-usuario.md`](docs/manual-de-usuario.md): uso de la aplicación.
 - [`docs/manual-tecnico.md`](docs/manual-tecnico.md): despliegue, monitoreo y recuperación.
 - [`docs/arquitectura-y-procesos.md`](docs/arquitectura-y-procesos.md): diseño, datos y límites.
+- [`docs/pruebas-failover.md`](docs/pruebas-failover.md): ensayo controlado de la aplicación y registro de RTO/RPO.
 
 ## Datos
 

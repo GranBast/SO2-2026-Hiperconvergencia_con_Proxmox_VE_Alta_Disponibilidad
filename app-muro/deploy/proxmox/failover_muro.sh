@@ -22,12 +22,14 @@ start_backup(){
   log 'Respaldo activado bajo systemd.'
 }
 body=$(curl -fsS --max-time 5 -H 'Cache-Control: no-cache' "$STATUS_URL" 2>/dev/null || true)
-if printf '%s' "$body" | grep -q '"nodo":"proxmoxgod"'; then
+if printf '%s' "$body" | grep -q '"nodo":"proxmoxgod"' && printf '%s' "$body" | grep -q '"activo":true'; then
   if [[ ! -f "$ACTIVE_FILE" ]]; then systemctl stop muro-cloudflared.service || true; fi
   exit 0
 fi
 if [[ -f "$HANDOFF_FILE" ]]; then
-  if [[ -z "$body" ]]; then rm -f "$HANDOFF_FILE"; else exit 0; fi
+  # A response from the public endpoint is not enough to prove the primary
+  # owns service; only its active state suppresses failover.
+  rm -f "$HANDOFF_FILE"
 fi
 if [[ ! -f "$ACTIVE_FILE" ]] || [[ -f "$MAINTENANCE_FILE" ]] || ! systemctl is-active --quiet muro-cloudflared.service; then
   start_backup

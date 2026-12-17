@@ -10,7 +10,6 @@ app-muro/
 │   ├── muro-polaroid.env.example
 │   ├── proxmox/       # unidades y failover del respaldo
 │   └── proxmoxgod/    # servicio principal y reconciliación
-├── scripts/           # copias de referencia para revisión
 ├── cron/              # crontabs por nodo
 ├── docs/              # arquitectura y manuales
 └── evidencias/        # índice de capturas verificables
